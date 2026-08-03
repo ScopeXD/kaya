@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>Posture Coach — real-time yoga alignment</title>
+  <meta name="description"
+        content="Real-time yoga posture coaching. Your camera reads your pose and tells you what to fix and why." />
+
+  <!-- installs to the iPhone home screen and launches fullscreen like an app -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#10130f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Posture Coach" />
+  <link rel="apple-touch-icon" href="assets/icon-180.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap"
+        rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+  <!-- ====================== INTRO ====================== -->
+  <section id="intro" class="intro">
+    <div class="intro-inner">
+      <p class="eyebrow">Real-time alignment coach</p>
+      <h1 class="title">Posture<span>Coach</span></h1>
+      <p class="lede">
+        Prop your phone where it can see all of you, step back, and move.
+        The camera reads your pose live and tells you what to adjust — and why.
+      </p>
+
+      <ul class="poselist">
+        <li><span class="num">01</span> Mountain <em>Tāḍāsana</em></li>
+        <li><span class="num">02</span> Forward Fold <em>Uttānāsana</em></li>
+        <li><span class="num">03</span> Downward Dog <em>Adho Mukha Śvānāsana</em></li>
+        <li><span class="num">04</span> Warrior II <em>Vīrabhadrāsana II</em></li>
+        <li><span class="num">05</span> Tree <em>Vṛkṣāsana</em></li>
+      </ul>
+
+      <div id="voiceSetting" class="setting" hidden>
+        <label for="voiceSelect">Coach voice</label>
+        <select id="voiceSelect" aria-label="Choose the coach voice"></select>
+        <span class="setting-hint">Pick one to hear it.</span>
+      </div>
+
+      <button id="startBtn" class="cta">Start practice</button>
+      <p class="fineprint">
+        Everything runs on your device. Nothing from your camera ever leaves it.
+      </p>
+    </div>
+  </section>
+
+  <!-- ====================== LIVE STAGE ====================== -->
+  <section id="stage" class="stage" hidden>
+    <video id="video" playsinline muted></video>
+    <canvas id="canvas"></canvas>
+
+    <!-- top: pose + accuracy ring -->
+    <header class="hud-top">
+      <div class="pose-id">
+        <span id="statusDot" class="dot"></span>
+        <div>
+          <p id="poseName" class="pose-name">Looking…</p>
+          <p id="poseSans" class="pose-sans"></p>
+        </div>
+      </div>
+      <div class="ring-wrap" aria-label="alignment score">
+        <svg viewBox="0 0 120 120" class="ring-svg">
+          <circle id="ringTrack" cx="60" cy="60" r="52" class="ring-bg" />
+          <circle id="ring" cx="60" cy="60" r="52" class="ring-fg" />
+        </svg>
+        <span id="accNum" class="acc-num">—</span>
+      </div>
+    </header>
+
+    <p id="hint" class="hint"></p>
+
+    <!-- bottom: the correction -->
+    <footer class="hud-bottom">
+      <p id="primaryFix" class="primary-fix"></p>
+      <p id="whyText" class="why"></p>
+      <p id="adjustLine" class="adjust"></p>
+      <ul id="checklist" class="checklist"></ul>
+      <div class="controls">
+        <button id="voiceBtn" class="flip" aria-pressed="true">🔊 Voice on</button>
+        <button id="flipBtn" class="flip" aria-label="switch camera">⟲ Flip camera</button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ====================== ERROR ====================== -->
+  <section id="errorBox" class="errorbox" hidden>
+    <div class="intro-inner">
+      <h2 class="title sm">Can’t start the camera</h2>
+      <p id="errMsg" class="lede"></p>
+      <button id="retryBtn" class="cta">Try again</button>
+    </div>
+  </section>
+
+  <!-- BlazePose Full via MediaPipe Tasks (33 landmarks, 3D world coords, visibility) -->
+  <script type="module">
+    import { FilesetResolver, PoseLandmarker }
+      from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+    window.__mpReady = (async () => {
+      const files = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+      return { PoseLandmarker, files };
+    })();
+  </script>
+  <script src="js/poses.js"></script>
+  <script src="js/filter.js"></script>
+  <script src="js/voice.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () =>
+        navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>
