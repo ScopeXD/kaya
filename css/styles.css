@@ -1,0 +1,286 @@
+/* =============================================================================
+ * Posture Coach — styles
+ * Palette: deep ink-green ground, off-white type, sage "jade" for aligned,
+ * warm "clay" for corrections. Display: Fraunces. UI: Inter. Metrics: Space Mono.
+ * ========================================================================== */
+:root {
+  --bg:     #10130f;
+  --bg-2:   #171b15;
+  --ink-0:  #e8e4d9;
+  --ink-1:  #b9b6ab;
+  --ink-3:  #6c7268;
+  --jade:   #7fb88f;
+  --clay:   #d98a5a;
+  --line:   rgba(232, 228, 217, 0.12);
+  --glass:  rgba(16, 19, 15, 0.62);
+  --display: "Fraunces", Georgia, serif;
+  --ui:      "Inter", system-ui, sans-serif;
+  --mono:    "Space Mono", ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink-0);
+  font-family: var(--ui);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--jade); outline-offset: 3px; }
+
+/* ============================ INTRO ============================ */
+.intro, .errorbox {
+  position: fixed; inset: 0;
+  display: grid; place-items: center;
+  padding: max(28px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(120% 90% at 50% -10%, #1c241a 0%, var(--bg) 55%);
+  overflow-y: auto;
+}
+.intro-inner { width: 100%; max-width: 440px; }
+
+.eyebrow {
+  font-family: var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: 0.72rem;
+  color: var(--jade);
+  margin-bottom: 18px;
+}
+.title {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: clamp(2.9rem, 12vw, 4.2rem);
+  line-height: 0.98;
+  letter-spacing: -0.01em;
+}
+.title span { display: block; font-weight: 400; color: var(--jade);
+  font-style: italic; }
+.title.sm { font-size: clamp(2rem, 8vw, 2.6rem); }
+
+.lede {
+  margin-top: 20px;
+  color: var(--ink-1);
+  font-size: 1.02rem;
+  line-height: 1.5;
+  max-width: 38ch;
+}
+
+.poselist {
+  list-style: none;
+  margin: 30px 0 34px;
+  border-top: 1px solid var(--line);
+}
+.poselist li {
+  display: flex; align-items: baseline; gap: 14px;
+  padding: 13px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.05rem;
+}
+.poselist .num {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+.poselist em {
+  margin-left: auto;
+  font-family: var(--display);
+  font-style: italic;
+  color: var(--ink-3);
+  font-size: 0.92rem;
+}
+
+.cta {
+  width: 100%;
+  padding: 16px 20px;
+  border: none; border-radius: 14px;
+  background: var(--jade);
+  color: #0e120d;
+  font-weight: 600;
+  font-size: 1.05rem;
+  letter-spacing: 0.01em;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.cta:hover { filter: brightness(1.06); }
+.cta:active { transform: scale(0.985); }
+.cta:disabled { background: var(--ink-3); color: var(--bg); cursor: progress; }
+
+.fineprint {
+  margin-top: 16px; text-align: center;
+  color: var(--ink-3); font-size: 0.82rem;
+}
+
+/* voice picker on the intro screen */
+.setting {
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: 10px 12px;
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.setting label {
+  font-size: 0.92rem; color: var(--ink-0); font-weight: 500;
+}
+.setting select {
+  flex: 1 1 160px; min-width: 0;
+  font: inherit; font-size: 0.92rem;
+  color: var(--ink-0);
+  background: var(--bg-2);
+  border: 1px solid var(--line); border-radius: 10px;
+  padding: 9px 11px;
+  -webkit-appearance: none; appearance: none;
+}
+.setting select:focus-visible { outline: 2px solid var(--jade); outline-offset: 2px; }
+.setting-hint {
+  flex-basis: 100%;
+  font-family: var(--mono);
+  font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* ============================ LIVE STAGE ============================ */
+.stage { position: fixed; inset: 0; background: #000; overflow: hidden; }
+#video, #canvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+}
+#canvas { pointer-events: none; }
+
+/* top + bottom scrims so the HUD stays readable over any background */
+.hud-top, .hud-bottom { position: absolute; left: 0; right: 0; z-index: 2; }
+.hud-top {
+  top: 0;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 14px;
+  padding: max(16px, env(safe-area-inset-top)) 18px 34px;
+  background: linear-gradient(180deg, rgba(8,10,8,0.78) 0%, rgba(8,10,8,0) 100%);
+}
+.hud-bottom {
+  bottom: 0;
+  padding: 30px 16px max(18px, env(safe-area-inset-bottom));
+  background: linear-gradient(0deg, rgba(8,10,8,0.86) 0%, rgba(8,10,8,0) 100%);
+}
+
+.pose-id { display: flex; align-items: center; gap: 11px; padding-top: 6px; }
+.dot { width: 11px; height: 11px; border-radius: 50%; background: var(--ink-3);
+  box-shadow: 0 0 12px currentColor; flex: none; transition: background 0.3s ease; }
+.pose-name {
+  font-family: var(--display); font-weight: 500;
+  font-size: 1.5rem; line-height: 1.05;
+}
+.pose-sans {
+  font-family: var(--display); font-style: italic;
+  color: var(--ink-1); font-size: 0.9rem;
+}
+
+/* the signature element — accuracy ring that breathes when you're aligned */
+.ring-wrap { position: relative; width: 84px; height: 84px; flex: none; }
+.ring-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: rgba(232,228,217,0.14); stroke-width: 8; }
+.ring-fg {
+  fill: none; stroke: var(--ink-3); stroke-width: 8; stroke-linecap: round;
+  transition: stroke-dashoffset 0.4s ease, stroke 0.4s ease;
+}
+.acc-num {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  font-family: var(--mono); font-weight: 700; font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+
+.hint {
+  position: absolute; top: 50%; left: 50%; z-index: 2;
+  transform: translate(-50%, -50%);
+  max-width: 78%; text-align: center;
+  background: var(--glass); backdrop-filter: blur(8px);
+  border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px 16px; color: var(--ink-0); font-size: 0.95rem;
+  opacity: 0; transition: opacity 0.3s ease; pointer-events: none;
+}
+
+.primary-fix {
+  font-size: 1.16rem; line-height: 1.34;
+  letter-spacing: -0.005em;
+  min-height: 1.4em;
+}
+.primary-fix b { font-weight: 600; color: var(--clay); }
+.why {
+  margin-top: 8px; color: var(--ink-1);
+  font-size: 0.92rem; line-height: 1.4;
+  display: none;
+}
+
+/* anatomy-based easier variation, surfaced when someone keeps struggling */
+.adjust {
+  display: none;
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgba(127, 184, 143, 0.10);
+  border: 1px solid rgba(127, 184, 143, 0.34);
+  color: var(--ink-0);
+  font-size: 0.93rem; line-height: 1.42;
+}
+.adjust-tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.12em;
+  color: var(--jade);
+  margin-right: 8px; vertical-align: 1px;
+}
+
+.controls { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.checklist {
+  list-style: none; display: flex; flex-wrap: wrap; gap: 8px;
+  margin: 16px 0 14px;
+}
+.checklist li {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 11px; border-radius: 999px;
+  font-size: 0.82rem;
+  border: 1px solid var(--line);
+  background: rgba(255,255,255,0.03);
+  color: var(--ink-1);
+}
+.checklist .mark { font-family: var(--mono); font-weight: 700; }
+.checklist li.ok { color: var(--jade); border-color: rgba(127,184,143,0.4); }
+.checklist li.ok .mark { color: var(--jade); }
+.checklist li.fix { color: var(--clay); border-color: rgba(217,138,90,0.45); }
+.checklist li.fix .mark { color: var(--clay); }
+
+.flip {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--line);
+  color: var(--ink-1);
+  padding: 9px 14px; border-radius: 10px;
+  font-size: 0.85rem;
+}
+.flip:hover { color: var(--ink-0); }
+
+/* aligned state: ring breathes ~ a slow inhale/exhale */
+.stage.is-aligned .ring-wrap { animation: breathe 6s ease-in-out infinite; }
+@keyframes breathe {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-fg { transition: none; }
+  .stage.is-aligned .ring-wrap { animation: none; }
+  .cta, .cta:active { transition: none; }
+}
+
+/* roomier layout on large screens */
+@media (min-width: 760px) and (min-aspect-ratio: 1/1) {
+  .pose-name { font-size: 1.7rem; }
+  .primary-fix { font-size: 1.28rem; }
+  .hud-bottom { padding-left: 28px; padding-right: 28px; }
+  .checklist { max-width: 720px; }
+}
