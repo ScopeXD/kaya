@@ -42,7 +42,7 @@
   const errMsg = $('errMsg');
 
   // --- state ----------------------------------------------------------------
-  let landmarker = null, stream = null, running = false;
+  let engine = null, modelName = '', stream = null, running = false;
   let facing = 'user';            // 'user' = selfie, 'environment' = rear
   let pixelFilter = new PF.PoseFilter(ONE_EURO);   // screen-space landmarks
   let worldFilter = new PF.PoseFilter(ONE_EURO);   // metric 3D landmarks
@@ -68,29 +68,104 @@
   async function start() {
     Voice.unlock();           // iOS: enable spoken cues from this user gesture
     show('loading');
+
+    // 1) Camera first, so a permission problem reports as a permission problem.
     try {
       await openCamera();
-      if (!landmarker) {
-        const { PoseLandmarker, files } = await window.__mpReady;
-        landmarker = await PoseLandmarker.createFromOptions(files, {
-          baseOptions: {
-            modelAssetPath:
-              'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
-            delegate: 'GPU'
-          },
-          runningMode: 'VIDEO',
-          numPoses: 1,
-          minPoseDetectionConfidence: 0.5,
-          minPosePresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5
-        });
-      }
-      show('live');
-      running = true;
-      loop();
     } catch (err) {
-      fail(err);
+      return fail(err, 'camera');
     }
+
+    // 2) Then the model. If BlazePose can't load, fall back to MoveNet rather
+    //    than failing the session — the app still coaches, just in 2D.
+    if (!engine) {
+      setLoading('Loading the pose model…');
+      try {
+        engine = await loadBlazePose();
+        modelName = 'BlazePose Full';
+      } catch (e) {
+        try {
+          engine = await loadMoveNet();
+          modelName = 'MoveNet (fallback)';
+        } catch (e2) {
+          return fail(e2, 'model');
+        }
+      }
+    }
+
+    show('live');
+    running = true;
+    setHint('Coaching with ' + modelName + ' — step back into frame.');
+    setTimeout(() => { if (running) setHint(''); }, 3500);
+    loop();
+  }
+
+  /* BlazePose via MediaPipe Tasks. Imported dynamically here (not as a
+   * deferred module script) so we can await it and catch failures. */
+  async function loadBlazePose() {
+    const vision = await import(
+      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+    const files = await vision.FilesetResolver.forVisionTasks(
+      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const opts = {
+      baseOptions: {
+        modelAssetPath:
+          'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
+        delegate: 'GPU'
+      },
+      runningMode: 'VIDEO', numPoses: 1,
+      minPoseDetectionConfidence: 0.5,
+      minPosePresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    };
+    let lm;
+    try {
+      lm = await vision.PoseLandmarker.createFromOptions(files, opts);
+    } catch (e) {
+      // some devices/browsers refuse the GPU delegate — retry on CPU
+      opts.baseOptions.delegate = 'CPU';
+      lm = await vision.PoseLandmarker.createFromOptions(files, opts);
+    }
+    return {
+      kind: 'blazepose',
+      detect(t) {
+        const res = lm.detectForVideo(video, t);
+        const lmk = res.landmarks && res.landmarks[0];
+        if (!lmk) return null;
+        const wm = res.worldLandmarks && res.worldLandmarks[0];
+        return {
+          kps: toNamed(lmk, canvas.width, canvas.height),
+          world: wm ? toNamed(wm, 1, 1) : null
+        };
+      }
+    };
+  }
+
+  /* MoveNet fallback via TensorFlow.js — loaded only if BlazePose fails. */
+  async function loadMoveNet() {
+    await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+    await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js');
+    await window.tf.ready();
+    const det = await window.poseDetection.createDetector(
+      window.poseDetection.SupportedModels.MoveNet,
+      { modelType: window.poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING });
+    return {
+      kind: 'movenet',
+      async detect() {
+        const poses = await det.estimatePoses(video, { flipHorizontal: false });
+        if (!poses[0] || !poses[0].keypoints) return null;
+        return { kps: poses[0].keypoints, world: null };
+      }
+    };
+  }
+
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = src; s.onload = res;
+      s.onerror = () => rej(new Error('Failed to load ' + src));
+      document.head.appendChild(s);
+    });
   }
 
   async function openCamera() {
@@ -119,19 +194,17 @@
 
   // --- main loop ------------------------------------------------------------
 
-  function loop() {
+  async function loop() {
     if (!running) return;
     try {
       if (video.currentTime !== lastVideoTime) {
         lastVideoTime = video.currentTime;
         const t = performance.now();
-        const res = landmarker.detectForVideo(video, t);
-        const lm = res.landmarks && res.landmarks[0];
-        const wm = res.worldLandmarks && res.worldLandmarks[0];
+        const out = await engine.detect(t);
 
-        if (lm) {
-          const kps = pixelFilter.apply(toNamed(lm, canvas.width, canvas.height), t);
-          const world = wm ? worldFilter.apply(toNamed(wm, 1, 1), t) : null;
+        if (out && out.kps) {
+          const kps = pixelFilter.apply(out.kps, t);
+          const world = out.world ? worldFilter.apply(out.world, t) : null;
           drawSkeleton(kps);
           coach(kps, world);
         } else {
@@ -376,15 +449,30 @@
       startBtn.textContent = 'Warming up the camera…'; }
   }
 
-  function fail(err) {
+  function setLoading(text) {
+    startBtn.disabled = true;
+    startBtn.textContent = text;
+  }
+
+  function fail(err, phase) {
     running = false;
-    let msg = 'Something went wrong starting the camera.';
-    if (err && /denied|not allowed|permission/i.test(err.name + err.message))
-      msg = 'Camera access was blocked. Allow the camera in your browser settings, then try again.';
-    else if (err && /notfound|devices/i.test(err.name + err.message))
-      msg = 'No camera was found on this device.';
-    else if (err && /secure|https/i.test(err.message || ''))
-      msg = 'The camera needs a secure connection. Open this over https:// or localhost.';
+    const raw = ((err && (err.name + ' ' + err.message)) || '').toLowerCase();
+    let msg;
+
+    if (phase === 'model') {
+      msg = 'The pose model couldn’t load. Check your internet connection and try again — ' +
+            'the model downloads on first use. (' + (err && err.message ? err.message : 'unknown error') + ')';
+    } else if (/denied|notallowed|permission/.test(raw)) {
+      msg = 'Camera access was blocked. In Safari tap “aA” in the address bar → Website Settings → Camera → Allow, then reload.';
+    } else if (/notfound|devicesnotfound|overconstrained/.test(raw)) {
+      msg = 'No usable camera was found. Close any other app using the camera and try again.';
+    } else if (/secure|https|notsupported/.test(raw) || !window.isSecureContext) {
+      msg = 'The camera needs a secure connection. Open this page over https:// (or localhost).';
+    } else if (/notreadable|trackstart|aborterror/.test(raw)) {
+      msg = 'The camera is busy — another app may be using it. Close that app and try again.';
+    } else {
+      msg = 'Couldn’t start the camera. (' + (err && err.message ? err.message : 'unknown error') + ')';
+    }
     errMsg.textContent = msg;
     show('error');
   }
@@ -441,6 +529,6 @@
   // pause inference when the tab is hidden (saves battery during a pitch)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { running = false; Voice.cancel(); }
-    else if (landmarker && stream && stage && !stage.hidden) { running = true; loop(); }
+    else if (engine && stream && stage && !stage.hidden) { running = true; loop(); }
   });
 })();

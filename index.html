@@ -102,16 +102,8 @@
     </div>
   </section>
 
-  <!-- BlazePose Full via MediaPipe Tasks (33 landmarks, 3D world coords, visibility) -->
-  <script type="module">
-    import { FilesetResolver, PoseLandmarker }
-      from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-    window.__mpReady = (async () => {
-      const files = await FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
-      return { PoseLandmarker, files };
-    })();
-  </script>
+  <!-- Pose model is imported dynamically from js/app.js (BlazePose Full, with an
+       automatic MoveNet fallback) so load failures are handled gracefully. -->
   <script src="js/poses.js"></script>
   <script src="js/filter.js"></script>
   <script src="js/voice.js"></script>
